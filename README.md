@@ -1,174 +1,174 @@
-# ALFS — Anushiravan-Level Fair Scheduler (User-space)
+<div align="center">
 
-ALFS یک شبیه‌ساز **scheduler در فضای کاربر (user-space)** است که از ایده‌های
-Linux **Completely Fair Scheduler (CFS)** الهام گرفته شده است.
-این پروژه قرار نیست جای CFS کرنل را بگیرد؛
-هدف آن پیاده‌سازی مفاهیم اصلی زمان‌بندی منصفانه
-به شکلی ساده‌تر، شفاف‌تر و **deterministic** است.
+# ⚙️ ALFS — Anushiravan-Level Fair Scheduler (User-Space)
 
----
+**A Deterministic, Heap-Based Fair CPU Scheduler in C Inspired by Linux CFS**
 
-## Motivation
+📄 **Technical Report:** [`report/REPORT.pdf`](report/REPORT.pdf)
 
-CFS تلاش می‌کند CPU را به‌صورت منصفانه و متناسب با وزن taskها تقسیم کند.
-معیار اصلی این انصاف مفهومی به نام **vruntime** است که نشان می‌دهد
-هر task چه‌قدر از CPU سهم گرفته است.
+[English Version](#-english) • [نسخه فارسی](#-فارسی)
 
-ALFS با حفظ همین ایده‌ی اصلی،
-سعی می‌کند منطق CFS را بدون پیچیدگی‌های کرنل
-و در قالب یک مدل قابل تست و قابل توضیح پیاده‌سازی کند.
+</div>
 
 ---
 
-## Key Ideas
+# 🌐 English
 
-- هر task متناسب با وزنش CPU دریافت می‌کند
-- taskی که CPU کمتری گرفته باشد، `vruntime` کمتری دارد
-- انتخاب بعدی معمولاً task با کمترین `vruntime` است
-- رفتار scheduler باید **قابل پیش‌بینی و تکرارپذیر** باشد
+**ALFS** (*Anushiravan-Level Fair Scheduler*) is a deterministic, user-space CPU scheduler simulator written in pure **C** (`src/alfs.c`), inspired by the core concepts of the Linux Completely Fair Scheduler (CFS). Rather than replacing the Linux kernel scheduler, ALFS is engineered to model proportional-share fair scheduling in a cleaner, more transparent, and reproducible architecture for learning, analysis, and testing.
 
 ---
 
-## Design Overview
+## 🎯 Motivation & Key Ideas
 
-### User-space Scheduler
-
-ALFS کاملاً در user-space اجرا می‌شود و کرنل لینوکس را تغییر نمی‌دهد.
-این طراحی باعث می‌شود:
-- پیاده‌سازی ساده‌تر باشد
-- رفتار سیستم راحت‌تر تحلیل شود
-- تست و دیباگ آسان‌تر انجام شود
-
-### Heap-based Scheduling
-
-در CFS واقعی از **Red-Black Tree** استفاده می‌شود.
-در ALFS این ساختار با **Min-Heap** جایگزین شده است.
-
-دلیل این انتخاب:
-- انتخاب بعدی تقریباً همیشه کمترین `vruntime` است
-- Min-Heap برای این الگو ساده و کافی است
-- تحلیل و توضیح الگوریتم شفاف‌تر می‌شود
-
-### Two-level Scheduling (cgroups)
-
-ALFS از **cgroup scheduling** پشتیبانی می‌کند.
-زمان‌بندی در دو سطح انجام می‌شود:
-
-1. انتخاب cgroup با کمترین `vruntime`
-2. انتخاب task با کمترین `vruntime` در داخل آن cgroup
-
-برای این کار:
-- یک heap برای cgroupها
-- و یک heap برای taskهای داخل هر cgroup
-
-استفاده می‌شود.
+Linux CFS distributes CPU time proportionally to task weights using virtual runtime (`vruntime`) as its core fairness metric. ALFS preserves this fundamental principle without kernel-level complexity:
+* **Proportional CPU Share:** Each task receives CPU time proportional to its weight (`nice` value).
+* **Virtual Runtime Tracking:** Tasks with less accumulated CPU time maintain a lower `vruntime` and are prioritized for subsequent execution.
+* **Deterministic Execution:** Given an identical workload trace, the scheduler guarantees exact, repeatable decisions.
 
 ---
 
-## Scheduling Algorithm
+## 🏗️ Design Overview
 
-به‌روزرسانی `vruntime` بر اساس فرمول CFS انجام می‌شود:
+### 1. User-Space Architecture
+Running entirely in user-space without modifying the Linux kernel simplifies implementation, enables transparent behavioral analysis, and makes debugging and trace-driven testing straightforward.
 
+### 2. Min-Heap Scheduling (Replacing RB-Tree)
+While Linux CFS uses a Red-Black Tree, ALFS uses a **Min-Heap**:
+* The next scheduled entity is almost always the one with the minimum `vruntime`.
+* A Min-Heap fits this access pattern with lower structural complexity and clearer algorithmic explanation.
 
+### 3. Two-Level Hierarchical Scheduling (`cgroups`)
+ALFS supports hierarchical `cgroup` scheduling using a two-tier Min-Heap structure:
+1. Select the `cgroup` with the lowest `vruntime` from the global cgroup Min-Heap.
+2. Select the runnable task with the lowest `vruntime` from that cgroup's internal task Min-Heap.
+
+### 4. Scheduling Formula
+Virtual runtime updates follow the standard CFS proportional formula:
+```text
+vruntime += delta_exec * NICE_0_WEIGHT / weight
+where delta_exec = quanta_us
+5. Multi-CPU Support & Strict Determinism
+On every tick, CPUs are iterated in a fixed order and assigned a task if it is:
+
+Runnable and not throttled by cgroup bandwidth quotas (trace3_cgroup_quota)
+
+Compliant with its CPU affinity mask (trace2_block_affinity)
+
+Not already scheduled on another CPU during the same tick
+
+Ties are broken deterministically via the tuple (vruntime, seq, id).
+
+6. Configurable CPU Burst Support
+ALFS models CPU burst allowances where a task may execute temporarily without accumulating vruntime, supporting three configurable policies:
+
+freeze
+
+freeze + pushback
+
+track (standard accounting)
+
+7. Streaming JSON I/O over Unix Domain Sockets (UDS)
+The scheduler communicates as a client over a Unix Domain Socket (UDS).
+
+Input TimeFrame workloads arrive as a continuous JSON stream without assumed delimiters; complete JSON objects are framed dynamically by tracking balanced braces {} and brackets [] using jsmn.h.
+
+Produces a structured JSON decision output per TimeFrame, enriched with behavioral metadata (preemptions and migrations) to explain why decisions occurred.
+
+📁 Repository Structure
+Plaintext
+alfs-work/
+├── src/
+│   └── alfs.c                      # Core user-space scheduler & UDS JSON stream client in C
+├── third_party/
+│   └── jsmn.h                      # Lightweight zero-allocation JSON tokenizer
+├── tests/
+│   ├── server.py                   # UDS trace server & single/multi-CPU test harness
+│   ├── trace_demo.jsonl            # Baseline workload trace
+│   ├── trace1_nice.jsonl           # Nice weight proportionality test trace
+│   ├── trace2_block_affinity.jsonl # CPU affinity constraint test trace
+│   └── trace3_cgroup_quota.jsonl   # Cgroup bandwidth throttling test trace
+├── report/
+│   └── REPORT.pdf                  # Detailed conceptual & experimental report
+├── alfs_antirisk.patch             # Anti-risk scheduling patch
+└── Makefile                        # Build configuration
+🚀 Build & Run
+1. Compile
+Bash
+make
+2. Run Trace Evaluation
+Start the UDS test harness or pass traces to the scheduler:
+
+Bash
+python3 tests/server.py
+3. Apply Patch (Optional)
+Bash
+git apply alfs_antirisk.patch
+make clean && make
+🇮🇷 فارسی
+ALFS (Anushiravan-Level Fair Scheduler) یک شبیه‌ساز زمان‌بند (Scheduler) در فضای کاربر (User-Space) به زبان C است که از ایده‌های اصلی Linux Completely Fair Scheduler (CFS) الهام گرفته شده است. این پروژه قرار نیست جایگزین زمان‌بند کرنل لینوکس شود؛ بلکه هدف آن پیاده‌سازی مفاهیم زمان‌بندی منصفانه به شکلی ساده‌تر، شفاف‌تر و کاملاً قطعی (Deterministic) برای یادگیری، تحلیل و تست است.
+
+🎯 انگیزه و ایده‌های کلیدی
+زمان‌بند CFS تلاش می‌کند پردازنده را به‌صورت منصفانه و متناسب با وزن هر تسک تقسیم کند و معیار اصلی این عدالت، مفهومی به نام vruntime است:
+
+سهم متناسب از CPU: هر تسک متناسب با وزن (nice) خود زمان پردازنده دریافت می‌کند.
+
+اولویت‌بندی بر اساس vruntime: تسکی که سهم کمتری از CPU گرفته باشد، vruntime کمتری دارد و در اولویت انتخاب قرار می‌گیرد.
+
+رفتار قطعی و تکرارپذیر: خروجی زمان‌بند برای یک ورودی مشخص همیشه یکسان و قابل پیش‌بینی است.
+
+🏗️ معماری و طراحی سیستم
+۱. اجرا در فضای کاربر (User-Space)
+اجرای کامل ALFS در فضای کاربر بدون دست‌کاری کرنل لینوکس باعث می‌شود پیاده‌سازی ساده‌تر باشد، رفتار سیستم راحت‌تر تحلیل شود و دیباگ و تست با فایل‌های Trace به‌آسانی انجام گیرد.
+
+۲. زمان‌بندی مبتنی بر Min-Heap (به جای Red-Black Tree)
+برخلاف CFS واقعی که از درخت قرمز-سیاه استفاده می‌کند، در ALFS از Min-Heap استفاده شده است؛ زیرا انتخاب بعدی تقریباً همیشه تسک با کمترین vruntime است و Min-Heap ضمن سادگی، تحلیل الگوریتم را بسیار شفاف‌تر می‌کند.
+
+۳. زمان‌بندی دوسطحی (cgroups)
+ALFS از زمان‌بندی سلسله‌مراتبی cgroup با دو سطح Min-Heap پشتیبانی می‌کند:
+
+انتخاب cgroup دارای کمترین vruntime از Heap مربوط به گروهها.
+
+انتخاب تسک دارای کمترین vruntime از Heap داخلی همان cgroup.
+
+۴. فرمول به‌روزرسانی vruntime
+Plaintext
 vruntime += delta_exec * NICE_0_WEIGHT / weight
 delta_exec = quanta_us
+۵. پشتیبانی از چند پردازنده (Multi-CPU) و قطعیت کامل
+در هر tick، پردازنده‌ها به ترتیب ثابت بررسی می‌شوند و یک تسک زمانی انتخاب می‌شود که:
 
+در وضعیت runnable باشد و توسط سهمیه cgroup محدود (throttled) نشده باشد.
 
+محدودیت CPU affinity را نقض نکند.
 
-نتیجه:
-- taskهایی که کمتر اجرا شده‌اند، زودتر دوباره انتخاب می‌شوند
-- CPU به‌صورت نسبی و منصفانه تقسیم می‌شود
+در همان tick روی CPU دیگری انتخاب نشده باشد.
 
----
+برای شکستن تساوی (Tie-break) بین تسک‌ها از سه‌تایی قطعی (vruntime, seq, id) استفاده می‌شود.
 
-## Multi-CPU Support
+۶. پشتیبانی از CPU Burst
+قابلیت اجرای موقت تسک‌ها بدون افزایش vruntime برای شبیه‌سازی سیاست‌های مختلف در سه حالت قابل تنظیم:
 
-ALFS از چند CPU پشتیبانی می‌کند.
-در هر tick:
-- CPUها به ترتیب ثابت بررسی می‌شوند
-- برای هر CPU یک task انتخاب می‌شود
+freeze
 
-انتخاب task فقط در صورتی انجام می‌شود که:
-- runnable باشد
-- throttled نباشد
-- محدودیت CPU affinity را نقض نکند
-- در همان tick روی CPU دیگری انتخاب نشده باشد
+freeze + pushback
 
----
+track (رفتار استاندارد)
 
-## Determinism
+۷. مدل ورودی/خروجی جریانی روی Unix Domain Socket (UDS)
+زمان‌بند به‌عنوان کلاینت از طریق UDS متصل می‌شود و ورودی‌ها را به‌صورت جریان (Stream) از اشیای JSON دریافت می‌کند.
 
-رفتار scheduler کاملاً deterministic است:
-- ترتیب CPUها ثابت است
-- tie-break بین taskها با `(vruntime, seq, id)` انجام می‌شود
-- خروجی برای یک ورودی مشخص همیشه یکسان است
+بدون فرض گرفتن کاراکتر جداکننده (Delimiter)، مرز هر شیء JSON کامل از طریق شمارش آکولادها {} و براکت‌ها [] استخراج می‌شود.
 
-این ویژگی برای تست و تحلیل بسیار مهم است.
+برای هر TimeFrame، یک خروجی JSON همراه با متادیتای تحلیلی (preemptions و migrations) تولید می‌شود تا دلیل تصمیم‌گیری‌های زمان‌بند قابل بررسی باشد.
 
----
-
-## CPU Burst Support
-
-ALFS از **CPU burst** پشتیبانی می‌کند.
-در این حالت یک task می‌تواند برای مدت محدودی
-بدون افزایش `vruntime` اجرا شود.
-
-رفتار burst قابل تنظیم است:
-- freeze
-- freeze + pushback
-- track (رفتار عادی)
-
-این قابلیت برای شبیه‌سازی سیاست‌های مختلف زمان‌بندی اضافه شده است.
-
----
-
-## I/O Model
-
-ارتباط با scheduler از طریق **Unix Domain Socket (UDS)** انجام می‌شود.
-
-- برنامه نقش client را دارد
-- ورودی‌ها به‌صورت JSON و به شکل stream دریافت می‌شوند
-- delimiter فرض نمی‌شود
-- با شمارش brace و bracket یک JSON کامل استخراج می‌شود
-- برای هر ورودی (TimeFrame)، یک خروجی JSON تولید می‌شود
-
----
-
-## Metadata
-
-برای تحلیل رفتار scheduler، متادیتا تولید می‌شود:
-- **preemptions**: تعداد دفعات قطع شدن اجرای task
-- **migrations**: تعداد جابجایی task بین CPUها
-
-این داده‌ها کمک می‌کنند بفهمیم scheduler *چرا* یک تصمیم گرفته است،
-نه فقط *چه* تصمیمی گرفته است.
-
----
-
-## Testing
-
-یک ابزار تست ساده وجود دارد که:
-- traceها را خط‌به‌خط ارسال می‌کند
-- خروجی scheduler را دریافت می‌کند
-- امکان تست سناریوهای تک‌CPU و چند‌CPU را فراهم می‌کند
-
-این ابزار برای بررسی صحت و تحلیل رفتار الگوریتم استفاده می‌شود.
-
----
-
-## Summary
-
-ALFS تلاش می‌کند ایده‌های اصلی CFS را:
-- بدون وابستگی به کرنل
-- با ساختاری ساده‌تر (Heap به‌جای RB-Tree)
-- و با رفتاری کاملاً deterministic
-
-پیاده‌سازی کند.
-
-این پروژه بیشتر برای **یادگیری، تحلیل، تست و دفاع مفهومی**
-طراحی شده است، نه استفاده‌ی عملی به‌عنوان scheduler سیستم‌عامل.
-
-
-
-
-
+🚀 کامپایل و تست
+۱. کامپایل پروژه
+Bash
+make
+۲. اجرای ابزار تست (تک‌CPU و چندCPU)
+Bash
+python3 tests/server.py
+۳. اعمال پچ ضدریسک (اختیاری)
+Bash
+git apply alfs_antirisk.patch
+make clean && make
