@@ -44,7 +44,7 @@ ALFS supports hierarchical `cgroup` scheduling using a two-tier Min-Heap structu
 
 ### 4. Scheduling Formula
 Virtual runtime updates follow the standard CFS proportional formula:
-```text
+
 vruntime += delta_exec * NICE_0_WEIGHT / weight
 where delta_exec = quanta_us
 5. Multi-CPU Support & Strict Determinism
@@ -73,7 +73,7 @@ The scheduler communicates as a client over a Unix Domain Socket (UDS).
 Input TimeFrame workloads arrive as a continuous JSON stream without assumed delimiters; complete JSON objects are framed dynamically by tracking balanced braces {} and brackets [] using jsmn.h.
 
 Produces a structured JSON decision output per TimeFrame, enriched with behavioral metadata (preemptions and migrations) to explain why decisions occurred.
-
+```
 📁 Repository Structure
 Plaintext
 alfs-work/
@@ -91,6 +91,7 @@ alfs-work/
 │   └── REPORT.pdf                  # Detailed conceptual & experimental report
 ├── alfs_antirisk.patch             # Anti-risk scheduling patch
 └── Makefile                        # Build configuration
+```
 🚀 Build & Run
 1. Compile
 Bash
