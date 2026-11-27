@@ -45,7 +45,7 @@ ALFS operates as an event-driven user-space client communicating with a workload
                                                                     │ • CPU Burst (freeze/pushback) │
                                                                     │ • Tie-Break: (vruntime,seq,id)│
                                                                     └───────────────────────────────┘
-
+```
 
 🧠 Core Scheduling Mechanics
 Component	Technical Specification
