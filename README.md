@@ -47,19 +47,25 @@ ALFS operates as an event-driven user-space client communicating with a workload
                                                                     └───────────────────────────────┘
 ```
 
-🧠 Core Scheduling Mechanics
-Component	Technical Specification
-Fairness Metric	vruntime += delta_exec * NICE_0_WEIGHT / weight, where delta_exec = quanta_us
-Data Structure	Dual Min-Heap (replacing CFS Red-Black Tree) for 
-O(1)
- minimum vruntime lookup and simpler formal verification
-Hierarchical cgroups	Two-level scheduling: selects the lowest-vruntime cgroup, then dispatches the lowest-vruntime runnable task within it
-Determinism	Fixed CPU iteration order per tick; deterministic tie-breaking via (vruntime, seq, id)
-CPU Burst Policies	Configurable temporary execution without vruntime penalty: freeze, freeze + pushback, and track
-Streaming IPC	Delimiter-free JSON stream framing over UDS via balanced {} and [] counting
-Behavioral Telemetry	Per-frame tracking of preemptions and cross-CPU migrations for white-box decision auditing
-📁 Repository Layout
-Plaintext
+---
+
+## 🧠 Core Scheduling Mechanics
+
+| Component | Technical Specification |
+| :--- | :--- |
+| **Fairness Metric** | `vruntime += delta_exec * NICE_0_WEIGHT / weight`, where `delta_exec = quanta_us` |
+| **Data Structure** | Dual **Min-Heap** (replacing CFS Red-Black Tree) for $O(1)$ minimum `vruntime` lookup and simpler formal verification |
+| **Hierarchical `cgroups`** | Two-level scheduling: selects the lowest-`vruntime` `cgroup`, then dispatches the lowest-`vruntime` runnable task within it |
+| **Determinism** | Fixed CPU iteration order per tick; deterministic tie-breaking via `(vruntime, seq, id)` |
+| **CPU Burst Policies** | Configurable temporary execution without `vruntime` penalty: `freeze`, `freeze + pushback`, and `track` |
+| **Streaming IPC** | Delimiter-free JSON stream framing over **UDS** via balanced `{}` and `[]` counting |
+| **Behavioral Telemetry** | Per-frame tracking of `preemptions` and cross-CPU `migrations` for white-box decision auditing |
+
+---
+
+## 📁 Repository Layout
+
+```text
 alfs-work/
 ├── src/
 │   └── alfs.c                      # Core C scheduler engine, two-level heaps & UDS client
@@ -75,46 +81,68 @@ alfs-work/
 │   └── REPORT.pdf                  # Detailed architectural analysis & evaluation report
 ├── alfs_antirisk.patch             # Starvation & tail-latency mitigation patch
 └── Makefile                        # GCC build configuration
-🚀 Build & Execution
-1. Compile from Source
-Bash
+```
+
+---
+
+## 🚀 Build & Execution
+
+### 1. Compile from Source
+```bash
 git clone [https://github.com/sjmlli/alfs-work.git](https://github.com/sjmlli/alfs-work.git)
 cd alfs-work
 make
-2. Run Trace-Driven Simulation
-Bash
+```
+
+### 2. Run Trace-Driven Simulation
+```bash
 python3 tests/server.py
-3. Apply Anti-Risk Patch (Optional)
-Bash
+```
+
+### 3. Apply Anti-Risk Patch (Optional)
+```bash
 git apply alfs_antirisk.patch
 make clean && make
-🇮🇷 فارسی
-ALFS (Anushiravan-Level Fair Scheduler) یک شبیه‌ساز زمان‌بند پردازنده در فضای کاربر (User-Space) به زبان C است که با الهام از Linux Completely Fair Scheduler (CFS) پیاده‌سازی شده است. هدف این پروژه بازآفرینی منطق زمان‌بندی منصفانه مبتنی بر vruntime در ساختاری شفاف، ماژولار و کاملاً قطعی (Deterministic) بدون پیچیدگی‌های فضای کرنل است.
+```
 
-🧠 ویژگی‌ها و معماری فنی
-بخش سیستم	مشخصات فنی و پیاده‌سازی
-معیار عدالت (vruntime)	به‌روزرسانی متناسب با وزن هر تسک طبق فرمول vruntime += delta_exec * NICE_0_WEIGHT / weight
-ساختمان داده Min-Heap	جایگزینی درخت قرمز-سیاه CFS با Min-Heap برای دسترسی سریع به کمترین vruntime و تحلیل ساده‌تر الگوریتم
-زمان‌بندی دوسطحی (cgroups)	ساختار دو لایه: ابتدا انتخاب cgroup با کمترین vruntime و سپس انتخاب تسک با کمترین vruntime در آن گروه
-قطعیت کامل (Determinism)	پیمایش پردازنده‌ها به ترتیب ثابت در هر tick و شکستن تساوی با سه‌تایی (vruntime, seq, id)
-پشتیبانی از CPU Burst	امکان اجرای موقت بدون افزایش vruntime در سه حالت قابل تنظیم: freeze، freeze + pushback و track
-ارتباط جریانی روی UDS	دریافت جریان پیوسته JSON بدون کاراکتر جداکننده روی Unix Domain Socket با شمارش آکولاد {} و براکت []
-متادیتای تحلیلی	ثبت دقیق تعداد preemptions (قطع اجرا) و migrations (جابجایی بین هسته‌ها) در خروجی هر TimeFrame
-🚀 کامپایل و اجرا
-۱. کامپایل پروژه
-Bash
+---
+
+# 🇮🇷 فارسی
+
+**ALFS** (*Anushiravan-Level Fair Scheduler*) یک شبیه‌ساز زمان‌بند پردازنده در فضای کاربر (**User-Space**) به زبان **C** است که با الهام از **Linux Completely Fair Scheduler (CFS)** پیاده‌سازی شده است. هدف این پروژه بازآفرینی منطق زمان‌بندی منصفانه مبتنی بر `vruntime` در ساختاری شفاف، ماژولار و کاملاً قطعی (**Deterministic**) بدون پیچیدگی‌های فضای کرنل است.
+
+---
+
+## 🧠 ویژگی‌ها و معماری فنی
+
+| بخش سیستم | مشخصات فنی و پیاده‌سازی |
+| :--- | :--- |
+| **معیار عدالت (`vruntime`)** | به‌روزرسانی متناسب با وزن هر تسک طبق فرمول `vruntime += delta_exec * NICE_0_WEIGHT / weight` |
+| **ساختمان داده Min-Heap** | جایگزینی درخت قرمز-سیاه CFS با **Min-Heap** برای دسترسی سریع به کمترین `vruntime` و تحلیل ساده‌تر الگوریتم |
+| **زمان‌بندی دوسطحی (`cgroups`)** | ساختار دو لایه: ابتدا انتخاب `cgroup` با کمترین `vruntime` و سپس انتخاب تسک با کمترین `vruntime` در آن گروه |
+| **قطعیت کامل (Determinism)** | پیمایش پردازنده‌ها به ترتیب ثابت در هر tick و شکستن تساوی با سه‌تایی `(vruntime, seq, id)` |
+| **پشتیبانی از CPU Burst** | امکان اجرای موقت بدون افزایش `vruntime` در سه حالت قابل تنظیم: `freeze`، `freeze + pushback` و `track` |
+| **ارتباط جریانی روی UDS** | دریافت جریان پیوسته JSON بدون کاراکتر جداکننده روی **Unix Domain Socket** با شمارش آکولاد `{}` و براکت `[]` |
+| **متادیتای تحلیلی** | ثبت دقیق تعداد `preemptions` (قطع اجرا) و `migrations` (جابجایی بین هسته‌ها) در خروجی هر `TimeFrame` |
+
+---
+
+## 🚀 کامپایل و اجرا
+
+### ۱. کامپایل پروژه
+```bash
 git clone [https://github.com/sjmlli/alfs-work.git](https://github.com/sjmlli/alfs-work.git)
 cd alfs-work
 make
-۲. اجرای سناریوهای تست (تک‌CPU و چندCPU)
-Bash
+```
+
+### ۲. اجرای سناریوهای تست (تک‌CPU و چندCPU)
+```bash
 python3 tests/server.py
-۳. اعمال پچ ضدریسک (اختیاری)
-Bash
+```
+
+### ۳. اعمال پچ ضدریسک (اختیاری)
+```bash
 git apply alfs_antirisk.patch
 make clean && make
-
-### روش مطمئن برای اینکه در گیت‌هاب به هم نریزد:
-1. روی آیکون **Copy** در بالا سمت راست همین باکس کد کلیک کنید.
-2. در گیت‌هاب وارد فایل `README.md` شوید، دکمه مداد (**Edit**) را بزنید و مطمئن شوید روی تب **Edit file** هستید (نه Preview).
-3. کل متن قبلی را انتخاب (`Ctrl+A`) و پاک کنید، سپس متن جدید را `Ctrl+V` کنید و Commit بزنید.
+```
